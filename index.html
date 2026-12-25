@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1fc8db">
+<title>NO BRAINCELLS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <section id="view-home" class="view active">
+    <div class="croc-banner">
+      <div class="croc-face" aria-hidden="true">
+        <span class="croc-eye"></span><span class="croc-eye"></span>
+        <span class="croc-snout"></span>
+        <span class="croc-tooth"></span>
+      </div>
+      <p class="this-line" data-i18n="this">THIS</p>
+      <h1 class="game-title">NO BRAINCELLS</h1>
+      <p class="tagline">I KNOW YOU A FAKE AHH LARPER !!💀</p>
+    </div>
+    <nav class="home-menu">
+      <button class="blob-btn b1" data-nav="catalogue"><span data-i18n="play">PLAY</span></button>
+      <button class="blob-btn b2" data-nav="daily"><span data-i18n="daily">DAILY CHALLENGE</span></button>
+      <button class="blob-btn b3" data-nav="leaderboard"><span data-i18n="lb">LEADERBOARD</span></button>
+      <button class="blob-btn b4" data-nav="profile"><span data-i18n="profile">PROFILE</span></button>
+      <button class="blob-btn b5" data-nav="settings"><span data-i18n="settings">SETTINGS</span></button>
+    </nav>
+    <p class="guest-note" id="guestNote"></p>
+  </section>
+
+  <section id="view-catalogue" class="view">
+    <header class="screen-head">
+      <button class="back-btn" data-nav="home" aria-label="back">←</button>
+      <h2 data-i18n="pickYourPoison">PICK YOUR POISON</h2>
+    </header>
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="Search anime..." data-i18n-ph="searchPh" autocomplete="off">
+    </div>
+    <div id="catalogueGrid" class="card-grid"></div>
+    <p id="noResults" class="no-results hidden">no braincells found for that search 💀</p>
+  </section>
+
+  <section id="view-info" class="view">
+    <header class="screen-head">
+      <button class="back-btn" data-nav="catalogue" aria-label="back">←</button>
+      <h2 id="infoName">ANIME</h2>
+    </header>
+    <div class="info-card wobble-1">
+      <div class="info-cover"><img id="infoCover" alt="cover"></div>
+      <div class="info-stats">
+        <div class="stat-row"><span data-i18n="rounds">ROUNDS</span><b id="statRounds">0</b></div>
+        <div class="stat-row"><span data-i18n="completed">COMPLETED</span><b id="statDone">0</b></div>
+        <div class="stat-row"><span data-i18n="best">BEST SCORE</span><b id="statBest">0</b></div>
+        <div class="stat-row"><span data-i18n="pointsEarned">POINTS EARNED</span><b id="statPoints">0</b></div>
+      </div>
+    </div>
+    <button class="big-btn green" id="startBtn"><span data-i18n="start">START</span></button>
+    <button class="big-btn yellow" data-nav="catalogue"><span data-i18n="back">BACK</span></button>
+    <p class="start-note hidden" id="startNote">scratch rounds load in STAGE 2 — the croc is still sharpening his claws 🐊</p>
+  </section>
+
+  <section id="view-game" class="view">
+    <header class="screen-head">
+      <button class="back-btn" data-nav="info" aria-label="back">←</button>
+      <h2 id="gameHeading">SCRATCH TEST</h2>
+    </header>
+    <p class="game-instruction">Scratch the covering with your finger. The reveal is measured from the actual transparent pixels.</p>
+    <div class="scratch-frame">
+      <div class="scratch-underlay" aria-hidden="true">
+        <div class="underlay-doodle">?</div>
+        <strong>REAL CHARACTER PHOTO<br>WILL BE INSERTED HERE</strong>
+        <small>Phase 3.1 image bank is waiting for your approved screenshots.</small>
+      </div>
+      <canvas id="scratchCanvas" aria-label="Scratch covering to reveal the image"></canvas>
+    </div>
+    <div class="scratch-test-status" id="scratchStatus" role="status">Scratch area ready.</div>
+    <button class="big-btn green" id="resetScratchBtn">RESET SCRATCH</button>
+    <p class="start-note">This is a mechanics test surface, not a playable character round. No points or answers are active yet.</p>
+  </section>
+
+  <section id="view-daily" class="view">
+    <header class="screen-head">
+      <button class="back-btn" data-nav="home" aria-label="back">←</button>
+      <h2 data-i18n="daily">DAILY CHALLENGE</h2>
+    </header>
+    <div class="notice-card wobble-2">
+      <p>🔓 <b data-i18n="dailyLocked">The daily challenges unlock in STAGE 5.</b></p>
+      <p data-i18n="dailyLockedSub">3 fresh challenges every 24h, streaks, badges — it's coming. This screen is the real home for them.</p>
+    </div>
+  </section>
+
+  <section id="view-leaderboard" class="view">
+    <header class="screen-head">
+      <button class="back-btn" data-nav="home" aria-label="back">←</button>
+      <h2 data-i18n="lb">LEADERBOARD</h2>
+    </header>
+    <div class="notice-card wobble-1">
+      <p>🌐 <b data-i18n="lbLocked">Global leaderboard arrives in STAGE 6.</b></p>
+      <p data-i18n="lbLockedSub">It will use a real backend (Firebase Auth + Firestore) so ranks are actually global — not fake browser scores. Your local points are already being saved and will carry over.</p>
+      <div class="lb-local">
+        <h3 data-i18n="yourScore">YOUR LOCAL SCORE</h3>
+        <div class="stat-row"><span data-i18n="points">TOTAL POINTS</span><b id="lbPoints">0</b></div>
+        <div class="stat-row"><span data-i18n="streak">STREAK</span><b id="lbStreak">0 days</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-profile" class="view">
+    <header class="screen-head">
+      <button class="back-btn" data-nav="home" aria-label="back">←</button>
+      <h2 data-i18n="profile">PROFILE</h2>
+    </header>
+    <div class="info-card wobble-2">
+      <div class="info-stats">
+        <div class="stat-row"><span data-i18n="username">USERNAME</span><b id="pfName">GUEST</b></div>
+        <div class="stat-row"><span data-i18n="points">TOTAL POINTS</span><b id="pfPoints">0</b></div>
+        <div class="stat-row"><span data-i18n="rank">GLOBAL RANK</span><b data-i18n="soon">STAGE 6</b></div>
+        <div class="stat-row"><span data-i18n="completedCols">COMPLETED COLLECTIONS</span><b id="pfCols">0</b></div>
+        <div class="stat-row"><span data-i18n="badges">BADGES</span><b id="pfBadges">0</b></div>
+        <div class="stat-row"><span data-i18n="streak">STREAK</span><b id="pfStreak">0</b></div>
+      </div>
+    </div>
+    <div class="notice-card">
+      <p>👤 <b data-i18n="acctNote">Guest mode active — progress is saved on this device.</b></p>
+      <p data-i18n="acctNote2">Google sign-in + cross-device sync lands in STAGE 6.</p>
+    </div>
+  </section>
+
+  <section id="view-settings" class="view">
+    <header class="screen-head">
+      <button class="back-btn" data-nav="home" aria-label="back">←</button>
+      <h2 data-i18n="settings">SETTINGS</h2>
+    </header>
+    <div class="settings-list">
+      <div class="setting wobble-1"><span data-i18n="sfx">SOUND EFFECTS</span>
+        <button class="toggle on" data-setting="sfx">ON</button></div>
+      <div class="setting"><span data-i18n="notif">NOTIFICATIONS</span>
+        <button class="toggle on" data-setting="notifications">ON</button></div>
+      <div class="setting wobble-2"><span data-i18n="vfx">VISUAL EFFECTS</span>
+        <button class="toggle on" data-setting="vfx">ON</button></div>
+      <div class="setting"><span data-i18n="textSize">TEXT SIZE</span>
+        <button class="cycle-btn" data-setting="textSize">M</button></div>
+      <div class="setting wobble-1"><span data-i18n="language">LANGUAGE</span>
+        <button class="cycle-btn" data-setting="language">EN</button></div>
+      <div class="setting"><span data-i18n="reset">RESET PROGRESS</span>
+        <button class="danger-btn" id="resetBtn">💀</button></div>
+    </div>
+  </section>
+
+  <div id="introModal" class="modal hidden">
+    <div class="modal-box wobble-2">
+      <div class="croc-face small"><span class="croc-eye"></span><span class="croc-eye"></span><span class="croc-snout"></span></div>
+      <p data-i18n="introText">It's just a guessing game. Scratch the image, figure out who's hiding underneath, and try not to embarrass yourself. Good luck! 😂</p>
+      <button class="big-btn green" id="introOk">LMAO OK 😂</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+</div>
+
+<script src="data/anime.js"></script>
+<script src="data/flags.js"></script>
+<script src="data/roasts.js"></script>
+<script src="data/characters.js"></script>
+<script src="data/screenshot-bank.js"></script>
+<script src="data/scratch-engine.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
