@@ -18,6 +18,18 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} };
   let selected = null, current = null, scratch = null, roundLocked = false;
   let pool = [], poolIndex = 0, imageToken = 0;
+  let lastRoastIndex = -1;
+  const extraRoasts = [
+    'Your brain just buffered. Please wait.','Even the loading screen knows more than you.','That guess needs a redemption arc.','The character blinked and you lost the plot.','You are guessing like the subtitles are in another dimension.','A potato with Wi-Fi would do better.','The answer was hiding. Your common sense was missing.','That guess got rejected by the entire anime studio.','Your confidence is inspiring. Your accuracy is not.','You just unlocked the confused spectator achievement.','The character is asking for a new opponent.','Your anime license has been temporarily suspended.','That was not a guess. That was fan fiction.','Even the recap episode understood the question.','The pixels are disappointed in you.','Your eyes are open. Are they receiving data?','Somewhere, a sensei just sighed.','You have mistaken confidence for knowledge.','The answer was right there doing absolutely nothing.','That guess needs subtitles and a translator.','Your braincells are on annual leave.','You are one wrong answer away from guessing the background.','The character is now questioning their own identity.','This is advanced-level missing the point.','Your guess has been sent to the filler department.','The only thing you revealed was your lack of preparation.','Even the opening theme gave you more clues.','That answer was sponsored by pure confusion.','Your deduction skills just got written out of the story.','The croc says try using both eyes.','That guess belongs in an alternate timeline.','You are fighting the image and losing.','The character was easier to identify than your guess.','Your brain took a wrong turn at the intro.','A random anime fan just felt a disturbance.','You have officially confused the narrator.','That guess is not even canon.','The image is blurry. Your logic is blurrier.','You just made the character unrecognisable out of spite.','Your detective arc needs serious work.','The answer was in the room with us the whole time.','That guess has been defeated by basic observation.','Your last braincell has requested backup.','You are making side characters feel famous.','The character wants to file a complaint.','That was a plot twist nobody asked for.','You guessed with the energy of a disconnected controller.','The clues were waving. You waved back.','Your anime knowledge is currently in maintenance mode.','Even the recap skipped that guess.','That answer came from the wrong multiverse.','Your eyes saw it. Your brain declined the request.','You just invented a new character. Congratulations?','The croc is considering taking over your account.','That guess has more holes than a filler plot.','Your accuracy is doing a disappearing act.','You are not cooking. The kitchen is closed.','That was a bold guess. Boldly incorrect.','The character is hiding from your guesses now.','Please update your anime recognition software.'
+  ];
+  const roastBank = [...(typeof ROASTS !== 'undefined' && Array.isArray(ROASTS) ? ROASTS : []), ...extraRoasts];
+  function getRoast() {
+    if (!roastBank.length) return 'Your braincells have left the chat. 💀';
+    let index = Math.floor(Math.random() * roastBank.length);
+    if (roastBank.length > 1 && index === lastRoastIndex) index = (index + 1) % roastBank.length;
+    lastRoastIndex = index; return roastBank[index];
+  }
+
 
   function toast(message) {
     const node = $('#toast');
@@ -99,8 +111,8 @@
     if (!characters.length) { toast('No character records found for this anime.'); return; }
     if (!pool.length || poolIndex >= pool.length) { pool = characters.slice().sort(() => Math.random() - 0.5); poolIndex = 0; }
     current = pool[poolIndex++]; roundLocked = false;
-    $('#roundResult').classList.add('hidden'); $('#nextRoundBtn').classList.add('hidden');
-    $('#guessForm').classList.remove('hidden'); $('#guessInput').disabled = false; $('#guessInput').value = '';
+    $('#roundResult').classList.add('hidden'); $('#nextRoundBtn').classList.add('hidden'); $('#skipRoundBtn')?.classList.remove('hidden');
+    $('#guessForm').classList.remove('hidden'); $('#guessInput').disabled = false; $('#guessInput').value = ''; $('#guessSuggestions')?.classList.add('hidden'); $('#guessSuggestions').innerHTML = '';
     $('#gameHeading').textContent = selected.name.toUpperCase();
     $('#scratchStatus').textContent = 'Loading character…';
     const loaded = await loadImage(current, selected);
@@ -113,25 +125,45 @@
     }});
     show('game'); $('#guessInput').focus();
   }
-  function finishRound(correct) {
+  function finishRound(correct, skipped = false) {
     if (roundLocked || !current || !selected) return;
     roundLocked = true;
     const percent = scratch ? scratch.getRevealedPercent() : 100;
-    const p = state.progress[selected.id] || (state.progress[selected.id] = { rounds: 0, done: 0, best: 0, points: 0 });
+    const characters = getCharacters(selected.id).filter(c => c && c.name);
+    const p = state.progress[selected.id] || (state.progress[selected.id] = { rounds: 0, done: 0, best: 0, points: 0, completedIds: [], groupBonusAwarded: false });
+    p.completedIds = Array.isArray(p.completedIds) ? p.completedIds : [];
     p.rounds = (p.rounds || 0) + 1;
     if (correct) {
-      const earned = scoreFor(percent) + 500;
-      state.points += earned; p.done = (p.done || 0) + 1; p.points = (p.points || 0) + earned; p.best = Math.max(p.best || 0, earned);
+      const characterKey = String(current.id || normalize(current.name));
+      const isNewCharacter = !p.completedIds.includes(characterKey);
+      if (isNewCharacter) {
+        p.completedIds.push(characterKey);
+        p.done = p.completedIds.length;
+      }
+      const groupFinished = characters.length > 0 && p.completedIds.length >= characters.length && !p.groupBonusAwarded;
+      const baseEarned = scoreFor(percent);
+      const completionBonus = groupFinished ? 500 : 0;
+      const earned = baseEarned + completionBonus;
+      if (groupFinished) p.groupBonusAwarded = true;
+      state.points += earned; p.points = (p.points || 0) + earned; p.best = Math.max(p.best || 0, earned);
       if (scratch) scratch.revealAll();
-      $('#roundResult').innerHTML = `<p>🎉 CORRECT!</p><p class="result-answer">${current.name}</p><p>${selected.name}</p><p>Image revealed: ${Math.floor(percent)}%</p><p>Points earned: ${earned} (includes 500 completion bonus)</p>`;
+      const bonusLine = completionBonus ? '<p>🎉 ANIME GROUP COMPLETED! +500 completion bonus</p>' : (p.groupBonusAwarded ? '<p>Group completion bonus already claimed.</p>' : `<p>${p.completedIds.length}/${characters.length} unique characters completed in this group.</p>`);
+      $('#roundResult').innerHTML = `<p>🎉 CORRECT!</p><p class="result-answer">${current.name}</p><p>${selected.name}</p><p>Image revealed: ${Math.floor(percent)}%</p><p>Points earned: ${earned} (${baseEarned} character points${completionBonus ? ' + 500 group bonus' : ''})</p>${bonusLine}`;
+    } else if (skipped) {
+      state.points = Math.max(0, state.points - 200);
+      $('#roundResult').innerHTML = `<p>⏭️ ROUND SKIPPED</p><p>Correct answer: <b>${current.name}</b></p><p>${selected.name}</p><p>-200 leaderboard points</p>`;
+      if (scratch) scratch.revealAll();
     } else {
       state.points = Math.max(0, state.points - 100);
-      $('#roundResult').innerHTML = `<p>NOT QUITE 💀</p><p>Correct answer: <b>${current.name}</b></p><p>-100 points</p>`;
+      const roast = getRoast();
+      $('#roundResult').innerHTML = `<p>NOT QUITE 💀</p><p>Correct answer: <b>${current.name}</b></p><p>-100 points</p><p class="roast-line">🔥 ${roast}</p>`;
       if (scratch) scratch.revealAll();
     }
     save(); $('#roundResult').classList.remove('hidden'); $('#guessForm').classList.add('hidden'); $('#nextRoundBtn').classList.remove('hidden');
-    $('#scratchStatus').textContent = correct ? 'Character revealed!' : 'Round finished.';
+    $('#scratchStatus').textContent = correct ? 'Character revealed!' : (skipped ? 'You skipped this character.' : 'Round finished.');
+    $('#skipRoundBtn')?.classList.add('hidden');
   }
+
   function renderProfile() {
     $('#pfName').textContent = state.guestName; $('#pfPoints').textContent = state.points;
     $('#pfCols').textContent = Object.values(state.progress).filter(p => (p.done || 0) > 0).length;
@@ -148,13 +180,47 @@
   $('#searchInput')?.addEventListener('input', e => renderCatalogue(e.target.value));
   $('#startBtn')?.addEventListener('click', () => { pool = []; poolIndex = 0; startRound(); });
   $('#nextRoundBtn')?.addEventListener('click', startRound);
+  $('#skipRoundBtn')?.addEventListener('click', () => {
+    if (!current || roundLocked) return;
+    if (confirm('Skip this character? The answer will be revealed and 200 leaderboard points will be deducted.')) finishRound(false, true);
+  });
+  const guessInput = $('#guessInput');
+  const suggestionBox = $('#guessSuggestions');
+  function characterMatches(character, query) {
+    const q = normalize(query);
+    const names = [character.name, ...(character.acceptedNames || [])].map(normalize).filter(Boolean);
+    if (!q) return false;
+    if (names.includes(q)) return true;
+    // Accept a distinctive first or last name as well as the full name.
+    return q.split(' ').length === 1 && q.length >= 3 && names.some(name => name.split(' ').includes(q));
+  }
+  function renderGuessSuggestions() {
+    if (!guessInput || !suggestionBox || !current || roundLocked) return;
+    const q = normalize(guessInput.value);
+    if (q.length < 1) { suggestionBox.innerHTML = ''; suggestionBox.classList.add('hidden'); return; }
+    const matches = getCharacters(selected.id).filter(ch => {
+      const names = [ch.name, ...(ch.acceptedNames || [])].map(normalize);
+      return names.some(name => name.includes(q));
+    }).slice(0, 6);
+    suggestionBox.innerHTML = matches.map(ch => `<button type="button" class="guess-suggestion" data-suggestion="${String(ch.name).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}">${ch.name}</button>`).join('');
+    suggestionBox.classList.toggle('hidden', matches.length === 0);
+  }
+  guessInput?.addEventListener('input', renderGuessSuggestions);
+  suggestionBox?.addEventListener('click', e => {
+    const option = e.target.closest('[data-suggestion]');
+    if (!option || !guessInput) return;
+    guessInput.value = option.dataset.suggestion;
+    suggestionBox.classList.add('hidden');
+    guessInput.focus();
+  });
+  document.addEventListener('click', e => {
+    if (suggestionBox && !e.target.closest('#guessForm')) suggestionBox.classList.add('hidden');
+  });
   $('#guessForm')?.addEventListener('submit', e => {
     e.preventDefault(); if (!current || roundLocked) return;
-    const guess = normalize($('#guessInput').value);
-    const accepted = [current.name, ...(current.acceptedNames || [])].map(normalize);
-    const parts = normalize(current.name).split(' ');
-    const shortNames = parts.filter(part => part.length >= 4);
-    finishRound(accepted.includes(guess) || shortNames.includes(guess));
+    const guess = normalize(guessInput.value);
+    finishRound(characterMatches(current, guess));
+    suggestionBox?.classList.add('hidden');
   });
   $('#resetScratchBtn')?.addEventListener('click', () => { if (scratch) scratch.reset(); $('#scratchStatus').textContent = 'Scratch area reset.'; });
   $('#resetBtn')?.addEventListener('click', () => { if (confirm('Reset all local progress?')) { state.points = 0; state.progress = {}; save(); renderProfile(); renderCatalogue($('#searchInput')?.value || ''); toast('Progress reset.'); } });

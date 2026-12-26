@@ -71,7 +71,8 @@
     <p class="game-instruction">Scratch the picture, then type the character's name. Points stay hidden until you finish.</p>
     <div class="scratch-frame" id="scratchFrame"><img id="characterPhoto" alt="Hidden anime character"><canvas id="scratchCanvas" aria-label="Scratch to reveal the character"></canvas></div>
     <div class="scratch-test-status" id="scratchStatus" role="status">Scratch the covering to reveal the character.</div>
-    <form id="guessForm" class="guess-form"><input id="guessInput" type="text" placeholder="Who is this character?" autocomplete="off" required><button class="big-btn green" type="submit">GUESS</button></form>
+    <form id="guessForm" class="guess-form"><div class="guess-input-wrap"><input id="guessInput" type="text" placeholder="Who is this character?" autocomplete="off" required><div id="guessSuggestions" class="guess-suggestions hidden" role="listbox" aria-label="Character suggestions"></div></div><button class="big-btn green" type="submit">GUESS</button></form>
+    <button id="skipRoundBtn" type="button" class="big-btn yellow hidden">SKIP CHARACTER (-200)</button>
     <div id="roundResult" class="notice-card hidden" aria-live="polite"></div>
     <button class="big-btn yellow hidden" id="nextRoundBtn">NEXT CHARACTER</button>
   </section>

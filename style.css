@@ -669,3 +669,12 @@ button,.blob-btn,.big-btn,.back-btn,.toggle{filter:grayscale(1)!important;color:
 .guess-form input{min-width:0;padding:14px;border:3px solid #111;border-radius:12px;font:inherit}
 .game-instruction{text-align:center;font-weight:700}.scratch-test-status{text-align:center;font-weight:900;margin:10px}
 .hidden{display:none!important}.character-card{cursor:pointer}.result-answer{font-size:1.35rem;font-weight:900}
+
+
+/* SMART GUESSING SUGGESTIONS */
+.guess-input-wrap { position: relative; flex: 1 1 auto; min-width: 0; }
+.guess-input-wrap input { width: 100%; box-sizing: border-box; }
+.guess-suggestions { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 5px); display: grid; gap: 4px; max-height: 220px; overflow-y: auto; padding: 6px; background: #fff; color: #111; border: 2px solid #111; border-radius: 10px; box-shadow: 3px 3px 0 #111; }
+.guess-suggestions.hidden { display: none; }
+.guess-suggestion { width: 100%; padding: 10px 12px; text-align: left; color: #111; background: #fff; border: 1px solid #111; border-radius: 6px; font: inherit; cursor: pointer; }
+.guess-suggestion:active { background: #eee; }
