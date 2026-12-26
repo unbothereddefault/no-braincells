@@ -109,8 +109,7 @@
       <h2 data-i18n="lb">LEADERBOARD</h2>
     </header>
     <div class="notice-card wobble-1">
-      <p>🌐 <b data-i18n="lbLocked">Global leaderboard arrives in STAGE 6.</b></p>
-      <p data-i18n="lbLockedSub">It will use a real backend (Firebase Auth + Firestore) so ranks are actually global — not fake browser scores. Your local points are already being saved and will carry over.</p>
+      <p>🌐 <b>Global and daily rankings are powered by Firebase.</b></p>
       <div class="lb-local">
         <h3 data-i18n="yourScore">YOUR LOCAL SCORE</h3>
         <div class="stat-row"><span data-i18n="points">TOTAL POINTS</span><b id="lbPoints">0</b></div>
@@ -126,17 +125,19 @@
     </header>
     <div class="info-card wobble-2">
       <div class="info-stats">
-        <div class="stat-row"><span data-i18n="username">USERNAME</span><b id="pfName">GUEST</b></div>
-        <div class="stat-row"><span data-i18n="points">TOTAL POINTS</span><b id="pfPoints">0</b></div>
-        <div class="stat-row"><span data-i18n="rank">GLOBAL RANK</span><b data-i18n="soon">STAGE 6</b></div>
-        <div class="stat-row"><span data-i18n="completedCols">COMPLETED COLLECTIONS</span><b id="pfCols">0</b></div>
-        <div class="stat-row"><span data-i18n="badges">BADGES</span><b id="pfBadges">0</b></div>
-        <div class="stat-row"><span data-i18n="streak">STREAK</span><b id="pfStreak">0</b></div>
+        <div class="stat-row"><span>USERNAME</span><b id="pfName">GUEST</b></div>
+        <button class="small-action" id="editUsernameBtn" type="button">EDIT USERNAME ✏️</button>
+        <div class="stat-row"><span>TOTAL POINTS</span><b id="pfPoints">0</b></div>
+        <div class="stat-row"><span>CHARACTERS COMPLETED</span><b id="pfCharacters">0</b></div>
+        <div class="stat-row"><span>COLLECTIONS STARTED</span><b id="pfCols">0</b></div>
+        <div class="stat-row"><span>BADGES EARNED</span><b id="pfBadges">0</b></div>
+        <div class="stat-row"><span>DAILY STREAK</span><b id="pfStreak">0 days</b></div>
+        <div class="stat-row"><span>ACCOUNT TYPE</span><b id="pfAccountType">GUEST</b></div>
       </div>
     </div>
     <div class="notice-card">
-      <p>👤 <b data-i18n="acctNote">Guest mode active — progress is saved on this device.</b></p>
-      <p data-i18n="acctNote2">Google sign-in + cross-device sync lands in STAGE 6.</p>
+      <p>👤 <b id="pfAccountNote">Guest profile active — progress is saved on this device.</b></p>
+      <p>Sign in with Google to sync your profile and scores across devices.</p>
     </div>
   </section>
 
@@ -172,6 +173,7 @@
   <div id="toast" class="toast hidden"></div>
 </div>
 
+<script type="module" src="firebase-cloud.js"></script>
 <script src="data/anime.js"></script>
 <script src="data/flags.js"></script>
 <script src="data/roasts.js"></script>
