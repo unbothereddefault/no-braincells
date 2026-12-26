@@ -81,6 +81,7 @@
     show('info');
   }
   const normalize = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+  const characterKey = ch => String(ch && (ch.id || normalize(ch.name)));
   function scoreFor(percent) {
     const p = Math.max(0, Math.min(100, percent));
     return Math.max(100, Math.ceil((100 - p) / 10) * 100);
@@ -99,6 +100,7 @@
   function loadImage(ch, cat) {
     return new Promise(resolve => {
       const img = $('#characterPhoto'); if (!img) return resolve(false);
+      img.style.visibility = 'hidden';
       const token = ++imageToken, candidates = imageCandidates(ch, cat); let i = 0;
       img.onload = () => resolve(token === imageToken);
       img.onerror = () => { if (token !== imageToken) return resolve(false); i += 1; if (i < candidates.length) img.src = candidates[i]; else resolve(false); };
@@ -109,20 +111,43 @@
     if (!selected) return;
     const characters = getCharacters(selected.id).filter(c => c && c.name);
     if (!characters.length) { toast('No character records found for this anime.'); return; }
-    if (!pool.length || poolIndex >= pool.length) { pool = characters.slice().sort(() => Math.random() - 0.5); poolIndex = 0; }
-    current = pool[poolIndex++]; roundLocked = false;
-    $('#roundResult').classList.add('hidden'); $('#nextRoundBtn').classList.add('hidden'); $('#skipRoundBtn')?.classList.remove('hidden');
-    $('#guessForm').classList.remove('hidden'); $('#guessInput').disabled = false; $('#guessInput').value = ''; $('#guessSuggestions')?.classList.add('hidden'); $('#guessSuggestions').innerHTML = '';
+    const p = state.progress[selected.id] || (state.progress[selected.id] = {
+      rounds: 0, done: 0, best: 0, points: 0, completedIds: [], deckSeenIds: [], groupBonusAwarded: false
+    });
+    p.completedIds = Array.isArray(p.completedIds) ? p.completedIds : [];
+    p.deckSeenIds = Array.isArray(p.deckSeenIds) ? p.deckSeenIds : [];
+    let unseen = characters.filter(ch => !p.deckSeenIds.includes(characterKey(ch)));
+    if (!unseen.length) {
+      p.deckSeenIds = [];
+      unseen = characters.slice();
+      save();
+      toast('Deck completed! Starting a fresh cycle.');
+    }
+    current = unseen[Math.floor(Math.random() * unseen.length)];
+    roundLocked = false;
+    $('#roundResult').classList.add('hidden'); $('#nextRoundBtn').classList.add('hidden');
+    $('#skipRoundBtn')?.classList.remove('hidden');
+    $('#guessForm').classList.remove('hidden'); $('#guessInput').disabled = false;
+    $('#guessInput').value = ''; $('#guessSuggestions')?.classList.add('hidden');
+    if ($('#guessSuggestions')) $('#guessSuggestions').innerHTML = '';
     $('#gameHeading').textContent = selected.name.toUpperCase();
     $('#scratchStatus').textContent = 'Loading character…';
     const loaded = await loadImage(current, selected);
-    if (!loaded) { $('#scratchStatus').textContent = 'Could not load this character image. Check the image filename or folder.'; show('game'); return; }
+    if (!loaded) {
+      const photo = $('#characterPhoto'); if (photo) photo.style.visibility = 'hidden';
+      $('#scratchStatus').textContent = 'Could not load this character image. Check the image filename or folder.';
+      show('game'); return;
+    }
     if (scratch) { scratch.destroy(); scratch = null; }
     const canvas = $('#scratchCanvas');
-    if (!window.NO_BRAINCELLS_SCRATCH) { $('#scratchStatus').textContent = 'Scratch engine failed to load.'; show('game'); return; }
+    if (!window.NO_BRAINCELLS_SCRATCH) {
+      $('#scratchStatus').textContent = 'Scratch engine failed to load.'; show('game'); return;
+    }
     scratch = window.NO_BRAINCELLS_SCRATCH.create(canvas, { onProgress: ({ revealedPercent }) => {
-      $('#scratchStatus').textContent = revealedPercent < 1 ? 'Scratch the picture to reveal the character.' : 'Keep scratching…';
+      $('#scratchStatus').textContent = revealedPercent < 1
+        ? 'Scratch the picture to reveal the character.' : 'Keep scratching…';
     }});
+    const photo = $('#characterPhoto'); if (photo) photo.style.visibility = 'visible';
     show('game'); $('#guessInput').focus();
   }
   function finishRound(correct, skipped = false) {
@@ -130,40 +155,58 @@
     roundLocked = true;
     const percent = scratch ? scratch.getRevealedPercent() : 100;
     const characters = getCharacters(selected.id).filter(c => c && c.name);
-    const p = state.progress[selected.id] || (state.progress[selected.id] = { rounds: 0, done: 0, best: 0, points: 0, completedIds: [], groupBonusAwarded: false });
+    const p = state.progress[selected.id] || (state.progress[selected.id] = {
+      rounds: 0, done: 0, best: 0, points: 0, completedIds: [], deckSeenIds: [], groupBonusAwarded: false
+    });
     p.completedIds = Array.isArray(p.completedIds) ? p.completedIds : [];
+    p.deckSeenIds = Array.isArray(p.deckSeenIds) ? p.deckSeenIds : [];
     p.rounds = (p.rounds || 0) + 1;
+    const key = characterKey(current);
+    if (!p.completedIds.includes(key)) p.completedIds.push(key);
+    if (!p.deckSeenIds.includes(key)) p.deckSeenIds.push(key);
+    p.done = p.completedIds.length;
+    const groupFinished = characters.length > 0 &&
+      characters.every(ch => p.deckSeenIds.includes(characterKey(ch))) && !p.groupBonusAwarded;
+    const completionBonus = groupFinished ? 500 : 0;
+    if (groupFinished) p.groupBonusAwarded = true;
+
+    let pointChange = completionBonus;
     if (correct) {
-      const characterKey = String(current.id || normalize(current.name));
-      const isNewCharacter = !p.completedIds.includes(characterKey);
-      if (isNewCharacter) {
-        p.completedIds.push(characterKey);
-        p.done = p.completedIds.length;
-      }
-      const groupFinished = characters.length > 0 && p.completedIds.length >= characters.length && !p.groupBonusAwarded;
       const baseEarned = scoreFor(percent);
-      const completionBonus = groupFinished ? 500 : 0;
-      const earned = baseEarned + completionBonus;
-      if (groupFinished) p.groupBonusAwarded = true;
-      state.points += earned; p.points = (p.points || 0) + earned; p.best = Math.max(p.best || 0, earned);
-      if (scratch) scratch.revealAll();
-      const bonusLine = completionBonus ? '<p>🎉 ANIME GROUP COMPLETED! +500 completion bonus</p>' : (p.groupBonusAwarded ? '<p>Group completion bonus already claimed.</p>' : `<p>${p.completedIds.length}/${characters.length} unique characters completed in this group.</p>`);
-      $('#roundResult').innerHTML = `<p>🎉 CORRECT!</p><p class="result-answer">${current.name}</p><p>${selected.name}</p><p>Image revealed: ${Math.floor(percent)}%</p><p>Points earned: ${earned} (${baseEarned} character points${completionBonus ? ' + 500 group bonus' : ''})</p>${bonusLine}`;
+      pointChange += baseEarned;
+      p.best = Math.max(p.best || 0, baseEarned + completionBonus);
+      $('#roundResult').innerHTML =
+        `<p>🎉 CORRECT!</p><p class="result-answer">${escapeHtml(current.name)}</p><p>${escapeHtml(selected.name)}</p>` +
+        `<p>Image revealed: ${Math.floor(percent)}%</p><p>Points earned: ${baseEarned + completionBonus} ` +
+        `(${baseEarned} character points${completionBonus ? ' + 500 group bonus' : ''})</p>` +
+        `<p>${p.deckSeenIds.length}/${characters.length} characters attempted in this deck.</p>`;
     } else if (skipped) {
-      state.points = Math.max(0, state.points - 200);
-      $('#roundResult').innerHTML = `<p>⏭️ ROUND SKIPPED</p><p>Correct answer: <b>${current.name}</b></p><p>${selected.name}</p><p>-200 leaderboard points</p>`;
-      if (scratch) scratch.revealAll();
+      pointChange -= 200;
+      $('#roundResult').innerHTML =
+        `<p>⏭️ ROUND SKIPPED</p><p>Correct answer: <b>${escapeHtml(current.name)}</b></p>` +
+        `<p>${escapeHtml(selected.name)}</p><p>-200 leaderboard points</p>` +
+        (completionBonus ? '<p>🎉 Anime deck completed! +500 completion bonus</p>' : '') +
+        `<p>${p.deckSeenIds.length}/${characters.length} characters attempted in this deck.</p>`;
     } else {
-      state.points = Math.max(0, state.points - 100);
+      pointChange -= 100;
       const roast = getRoast();
-      $('#roundResult').innerHTML = `<p>NOT QUITE 💀</p><p>Correct answer: <b>${current.name}</b></p><p>-100 points</p><p class="roast-line">🔥 ${roast}</p>`;
-      if (scratch) scratch.revealAll();
+      $('#roundResult').innerHTML =
+        `<p>NOT QUITE 💀</p><p>Correct answer: <b>${escapeHtml(current.name)}</b></p>` +
+        `<p>-100 points</p><p class="roast-line">🔥 ${escapeHtml(roast)}</p>` +
+        (completionBonus ? '<p>🎉 Anime deck completed! +500 completion bonus</p>' : '') +
+        `<p>${p.deckSeenIds.length}/${characters.length} characters attempted in this deck.</p>`;
     }
-    save(); $('#roundResult').classList.remove('hidden'); $('#guessForm').classList.add('hidden'); $('#nextRoundBtn').classList.remove('hidden');
-    $('#scratchStatus').textContent = correct ? 'Character revealed!' : (skipped ? 'You skipped this character.' : 'Round finished.');
+    state.points = Math.max(0, state.points + pointChange);
+    p.points = Math.max(0, (p.points || 0) + pointChange);
+    if (scratch) scratch.revealAll();
+    save();
+    $('#roundResult').classList.remove('hidden');
+    $('#guessForm').classList.add('hidden');
+    $('#nextRoundBtn').classList.remove('hidden');
+    $('#scratchStatus').textContent = correct ? 'Character revealed!' :
+      (skipped ? 'You skipped this character.' : 'Round finished.');
     $('#skipRoundBtn')?.classList.add('hidden');
   }
-
   function renderProfile() {
     $('#pfName').textContent = state.guestName; $('#pfPoints').textContent = state.points;
     $('#pfCols').textContent = Object.values(state.progress).filter(p => (p.done || 0) > 0).length;
@@ -182,7 +225,7 @@
   $('#nextRoundBtn')?.addEventListener('click', startRound);
   $('#skipRoundBtn')?.addEventListener('click', () => {
     if (!current || roundLocked) return;
-    if (confirm('Skip this character? The answer will be revealed and 200 leaderboard points will be deducted.')) finishRound(false, true);
+    finishRound(false, true);
   });
   const guessInput = $('#guessInput');
   const suggestionBox = $('#guessSuggestions');
