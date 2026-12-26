@@ -18,7 +18,7 @@
   state.progress = state.progress || {};
   state.settings = state.settings || { language: 'en', sfx: true, vfx: true };
   state.guestName = state.guestName || `LARPER-${Math.floor(1000 + Math.random() * 9000)}`;
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); window.dispatchEvent(new CustomEvent('nbc-state-saved', { detail: state })); } catch (_) {} };
   let selected = null, current = null, scratch = null, roundLocked = false;
   let pool = [], poolIndex = 0, imageToken = 0;
   let lastRoastIndex = -1;
@@ -182,11 +182,39 @@
     $('#skipRoundBtn')?.classList.add('hidden');
   }
 
-  function renderProfile() {
-    $('#pfName').textContent = state.guestName; $('#pfPoints').textContent = state.points;
-    $('#pfCols').textContent = Object.values(state.progress).filter(p => (p.done || 0) > 0).length;
-    $('#pfBadges').textContent = 0; $('#pfStreak').textContent = `${state.streak || 0} days`;
+  function getProfileStats() {
+    const entries = Object.values(state.progress || {});
+    const completedCharacters = entries.reduce((sum, p) => sum + (Array.isArray(p.completedIds) ? p.completedIds.length : (Number(p.done) || 0)), 0);
+    const collectionsStarted = entries.filter(p => (Number(p.rounds) || 0) > 0 || (Number(p.done) || 0) > 0).length;
+    const badges = [];
+    if (completedCharacters >= 1) badges.push('FIRST DISCOVERY');
+    if (completedCharacters >= 10) badges.push('10 CHARACTERS');
+    if (completedCharacters >= 50) badges.push('50 CHARACTERS');
+    if (collectionsStarted >= 3) badges.push('ANIME EXPLORER');
+    if (Number(state.points) >= 5000) badges.push('POINT COLLECTOR');
+    return { completedCharacters, collectionsStarted, badges };
   }
+  function renderProfile() {
+    const stats = getProfileStats();
+    $('#pfName').textContent = state.guestName;
+    $('#pfPoints').textContent = state.points;
+    $('#pfCharacters').textContent = stats.completedCharacters;
+    $('#pfCols').textContent = stats.collectionsStarted;
+    $('#pfBadges').textContent = stats.badges.length;
+    $('#pfStreak').textContent = `${state.streak || 0} days`;
+    if ($('#pfAccountType')) $('#pfAccountType').textContent = state.accountType === 'google' ? 'GOOGLE' : 'GUEST';
+    if ($('#pfAccountNote')) $('#pfAccountNote').textContent = state.accountType === 'google' ? 'Google account connected.' : 'Guest profile active — progress is saved on this device.';
+  }
+  $('#editUsernameBtn')?.addEventListener('click', () => {
+    const proposed = window.prompt('Choose your NO BRAINCELLS username:', state.guestName);
+    if (proposed === null) return;
+    const clean = proposed.trim().replace(/\s+/g, ' ').slice(0, 18);
+    if (clean.length < 3) { toast('Username must be at least 3 characters.'); return; }
+    state.guestName = clean;
+    save(); renderProfile();
+    if ($('#guestNote')) $('#guestNote').textContent = `Playing as ${state.guestName}`;
+    toast('Username updated!');
+  });
   function renderLeaderboard() { if ($('#lbPoints')) $('#lbPoints').textContent = state.points; if ($('#lbStreak')) $('#lbStreak').textContent = `${state.streak || 0} days`; }
 
   document.addEventListener('click', event => {
@@ -306,6 +334,50 @@
   $('#resetBtn')?.addEventListener('click', () => { if (confirm('Reset all local progress?')) { state.points = 0; state.progress = {}; save(); renderProfile(); renderCatalogue($('#searchInput')?.value || ''); toast('Progress reset.'); } });
   if ($('#guestNote')) $('#guestNote').textContent = `Playing as ${state.guestName}`;
   save(); renderCatalogue(); renderLeaderboard();
+
+  // Firebase account controls and cloud leaderboard.
+  function ensureCloudControls() {
+    const note = $('#pfAccountNote');
+    if (!note || $('#cloudAccountControls')) return;
+    const box = document.createElement('div'); box.id='cloudAccountControls'; box.className='cloud-controls';
+    box.innerHTML = '<button class="big-btn green" id="googleSignInBtn" type="button">CONTINUE WITH GOOGLE</button><button class="big-btn yellow hidden" id="googleSignOutBtn" type="button">SIGN OUT</button><p id="cloudStatus" role="status">Guest progress is saved on this device.</p>';
+    note.parentElement.appendChild(box);
+    $('#googleSignInBtn').addEventListener('click', async()=>{
+      const status=$('#cloudStatus'); status.textContent='Opening Google sign-in…';
+      try { await window.NBC_CLOUD.signIn(); } catch(err) { status.textContent='Sign-in failed: '+(err.code||err.message); }
+    });
+    $('#googleSignOutBtn').addEventListener('click', async()=>{ try { await window.NBC_CLOUD.signOut(); } catch(err) { toast('Could not sign out.'); } });
+  }
+  function authChanged(user) {
+    state.accountType = user ? 'google' : 'guest';
+    if (user && user.displayName && (!state.guestName || state.guestName.startsWith('LARPER-'))) state.guestName=user.displayName.slice(0,18);
+    save(); renderProfile();
+    const signed=!!user;
+    $('#googleSignInBtn')?.classList.toggle('hidden',signed);
+    $('#googleSignOutBtn')?.classList.toggle('hidden',!signed);
+    if ($('#cloudStatus')) $('#cloudStatus').textContent=signed ? `Connected as ${user.displayName || user.email || 'Google user'}. Cloud sync is active.` : 'Guest progress is saved on this device.';
+    if ($('#pfAccountNote')) $('#pfAccountNote').textContent=signed ? 'Google account connected. Your profile syncs to the cloud.' : 'Guest profile active — progress is saved on this device.';
+  }
+  async function loadCloudBoard(kind='global') {
+    const target=$('#cloudBoardList'); if(!target) return;
+    target.textContent='Loading leaderboard…';
+    try {
+      const rows=await window.NBC_CLOUD.fetchBoard(kind);
+      target.innerHTML=rows.length ? rows.map(r=>`<div class="stat-row"><span>#${r.rank} ${escapeHtml(r.username||'PLAYER')}</span><b>${Number(r.points)||0}</b></div>`).join('') : '<p>No scores yet. Be the first on the board.</p>';
+    } catch(err) { target.textContent='Leaderboard unavailable. Check your connection and Firestore rules.'; }
+  }
+  function addLeaderboardUI() {
+    const card=$('#view-leaderboard .notice-card'); if(!card || $('#cloudBoardList')) return;
+    card.innerHTML='<p>🌐 <b>GLOBAL LEADERBOARD</b></p><div class="board-tabs"><button type="button" id="globalBoardTab" class="small-action">GLOBAL</button><button type="button" id="dailyBoardTab" class="small-action">TODAY</button></div><div id="cloudBoardList">Sign in and play to appear on the board.</div><div class="lb-local"><h3>YOUR LOCAL SCORE</h3><div class="stat-row"><span>TOTAL POINTS</span><b id="lbPoints">0</b></div><div class="stat-row"><span>STREAK</span><b id="lbStreak">0 days</b></div></div><p class="cloud-disclaimer">Scores are currently client-submitted and are not cheat-proof.</p>';
+    $('#globalBoardTab').addEventListener('click',()=>loadCloudBoard('global'));
+    $('#dailyBoardTab').addEventListener('click',()=>loadCloudBoard('daily'));
+  }
+  ensureCloudControls(); addLeaderboardUI();
+  window.addEventListener('nbc-auth-changed',e=>authChanged(e.detail.user));
+  window.addEventListener('nbc-cloud-merged',()=>{ try { state=JSON.parse(localStorage.getItem(KEY))||state; renderProfile(); renderCatalogue($('#searchInput')?.value||''); renderLeaderboard(); } catch(_){} });
+  window.addEventListener('nbc-cloud-error',()=>{ if($('#cloudStatus')) $('#cloudStatus').textContent='Cloud sync error. Check Firestore setup and rules.'; });
+  if (window.NBC_CLOUD) window.NBC_CLOUD.ready.then(user=>{ authChanged(user); if($('#view-leaderboard')?.classList.contains('active')) loadCloudBoard('global'); }).catch(console.error);
+
   // Fail loudly and visibly if a required data dependency is missing.
   if (!categories.length) toast('Anime catalogue data did not load.');
   if (!DB) toast('Character database did not load.');
