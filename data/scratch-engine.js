@@ -141,7 +141,6 @@
       measureUniqueReveal();
     }
 
-    canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', pointerDown);
     canvas.addEventListener('pointermove', pointerMove);
     canvas.addEventListener('pointerup', pointerUp);
