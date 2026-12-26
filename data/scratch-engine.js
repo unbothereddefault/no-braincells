@@ -9,9 +9,9 @@
 
   const WIDTH = 800;
   const HEIGHT = 1000;
-  const BRUSH_RADIUS = 7;
+  const BRUSH_RADIUS = 10;
   const ALPHA_THRESHOLD = 128;
-  const SAMPLE_STEP = 2;
+  const SAMPLE_STEP = 4;
 
   function create(canvas, options = {}) {
     if (!(canvas instanceof HTMLCanvasElement)) {
@@ -105,7 +105,6 @@
       lastPoint = getPoint(event);
       if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
       eraseSegment(lastPoint, lastPoint);
-      measureUniqueReveal();
     }
 
     function pointerMove(event) {
@@ -114,7 +113,6 @@
       const point = getPoint(event);
       eraseSegment(lastPoint, point);
       lastPoint = point;
-      measureUniqueReveal();
     }
 
     function pointerUp(event) {
@@ -143,6 +141,7 @@
       measureUniqueReveal();
     }
 
+    canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', pointerDown);
     canvas.addEventListener('pointermove', pointerMove);
     canvas.addEventListener('pointerup', pointerUp);
