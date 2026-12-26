@@ -1,1 +1,37 @@
-
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owns(uid) { return signedIn() && request.auth.uid == uid; }
+    match /users/{uid} {
+      allow read, create, update: if owns(uid);
+      allow delete: if owns(uid);
+    }
+    match /leaderboard/{uid} {
+      allow read: if true;
+      allow create, update: if owns(uid)
+        && request.resource.data.keys().hasOnly(['uid','username','points','streak','updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.username is string
+        && request.resource.data.username.size() >= 1
+        && request.resource.data.username.size() <= 18
+        && request.resource.data.points is number
+        && request.resource.data.points >= 0
+        && request.resource.data.streak is number
+        && request.resource.data.streak >= 0;
+      allow delete: if owns(uid);
+    }
+    match /dailyLeaderboard/{date}/players/{uid} {
+      allow read: if true;
+      allow create, update: if owns(uid)
+        && request.resource.data.keys().hasOnly(['uid','username','points','updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.username is string
+        && request.resource.data.username.size() >= 1
+        && request.resource.data.username.size() <= 18
+        && request.resource.data.points is number
+        && request.resource.data.points >= 0;
+      allow delete: if owns(uid);
+    }
+  }
+}
