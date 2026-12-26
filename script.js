@@ -186,24 +186,78 @@
   });
   const guessInput = $('#guessInput');
   const suggestionBox = $('#guessSuggestions');
+  function editDistanceAtMostOne(a, b) {
+    if (a === b) return true;
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, edits = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++edits > 1) return false;
+      if (a.length > b.length) i++;
+      else if (b.length > a.length) j++;
+      else { i++; j++; }
+    }
+    if (i < a.length || j < b.length) edits++;
+    return edits <= 1;
+  }
+  function nameMatchesQuery(name, query) {
+    if (!query) return false;
+    if (name.includes(query)) return true;
+    const queryWords = query.split(' ');
+    const nameWords = name.split(' ');
+    if (queryWords.length === 1 && query.length >= 4) {
+      return nameWords.some(word => word.startsWith(query) || editDistanceAtMostOne(word, query));
+    }
+    return false;
+  }
   function characterMatches(character, query) {
     const q = normalize(query);
     const names = [character.name, ...(character.acceptedNames || [])].map(normalize).filter(Boolean);
     if (!q) return false;
     if (names.includes(q)) return true;
-    // Accept a distinctive first or last name as well as the full name.
-    return q.split(' ').length === 1 && q.length >= 3 && names.some(name => name.split(' ').includes(q));
+    // Accept distinctive first/last names and one-character spelling variations.
+    return names.some(name => nameMatchesQuery(name, q));
+  }
+  function escapeHtml(value) {
+    return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function renderGuessSuggestions() {
-    if (!guessInput || !suggestionBox || !current || roundLocked) return;
+    if (!guessInput || !suggestionBox || !current || roundLocked || !selected) return;
     const q = normalize(guessInput.value);
     if (q.length < 1) { suggestionBox.innerHTML = ''; suggestionBox.classList.add('hidden'); return; }
-    const matches = getCharacters(selected.id).filter(ch => {
+
+    // Always include the character being guessed, then add three believable
+    // alternatives from this anime. Matching alternatives are prioritised;
+    // remaining slots are filled from the same anime's character list.
+    const all = getCharacters(selected.id).filter(ch => ch && ch.name);
+    const distractors = all.filter(ch => String(ch.id || ch.name) !== String(current.id || current.name));
+    const matching = distractors.filter(ch => {
       const names = [ch.name, ...(ch.acceptedNames || [])].map(normalize);
-      return names.some(name => name.includes(q));
-    }).slice(0, 6);
-    suggestionBox.innerHTML = matches.map(ch => `<button type="button" class="guess-suggestion" data-suggestion="${String(ch.name).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}">${ch.name}</button>`).join('');
-    suggestionBox.classList.toggle('hidden', matches.length === 0);
+      return names.some(name => nameMatchesQuery(name, q));
+    });
+    const chosen = [];
+    const addUnique = ch => {
+      const key = String(ch.id || normalize(ch.name));
+      if (key !== String(current.id || normalize(current.name)) && !chosen.some(x => String(x.id || normalize(x.name)) === key)) chosen.push(ch);
+    };
+    matching.forEach(addUnique);
+    const remaining = distractors.filter(ch => !chosen.includes(ch));
+    while (chosen.length < 3 && remaining.length) {
+      const index = Math.floor(Math.random() * remaining.length);
+      chosen.push(remaining.splice(index, 1)[0]);
+    }
+    const options = [current, ...chosen.slice(0, 3)];
+    // Shuffle so the correct option is not always in the first position.
+    for (let i = options.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [options[i], options[j]] = [options[j], options[i]];
+    }
+    suggestionBox.innerHTML = options.map(ch => {
+      const name = escapeHtml(ch.name);
+      return `<button type="button" class="guess-suggestion" role="option" data-suggestion="${name}">${name}</button>`;
+    }).join('');
+    suggestionBox.classList.remove('hidden');
   }
   guessInput?.addEventListener('input', renderGuessSuggestions);
   suggestionBox?.addEventListener('click', e => {
