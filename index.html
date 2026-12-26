@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#1fc8db">
 <title>NO BRAINCELLS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,19 +62,34 @@
     </div>
     <button class="big-btn green" id="startBtn"><span data-i18n="start">START</span></button>
     <button class="big-btn yellow" data-nav="catalogue"><span data-i18n="back">BACK</span></button>
-    
+    <p class="start-note hidden" id="startNote">scratch rounds load in STAGE 2 — the croc is still sharpening his claws 🐊</p>
   </section>
 
-  <!-- ============ PLAYABLE SCRATCH GAME ============ -->
   <section id="view-game" class="view">
-    <header class="screen-head"><button class="back-btn" data-nav="info" aria-label="back">←</button><h2 id="gameHeading">SCRATCH ROUND</h2></header>
-    <p class="game-instruction">Scratch the picture, then type the character's name. Points stay hidden until you finish.</p>
-    <div class="scratch-frame" id="scratchFrame"><img id="characterPhoto" alt="Hidden anime character"><canvas id="scratchCanvas" aria-label="Scratch to reveal the character"></canvas></div>
-    <div class="scratch-test-status" id="scratchStatus" role="status">Scratch the covering to reveal the character.</div>
-    <form id="guessForm" class="guess-form"><div class="guess-input-wrap"><input id="guessInput" type="text" placeholder="Who is this character?" autocomplete="off" required><div id="guessSuggestions" class="guess-suggestions hidden" role="listbox" aria-label="Character suggestions"></div></div><button class="big-btn green" type="submit">GUESS</button></form>
-    <button id="skipRoundBtn" type="button" class="big-btn yellow hidden">SKIP CHARACTER (-200)</button>
-    <div id="roundResult" class="notice-card hidden" aria-live="polite"></div>
-    <button class="big-btn yellow hidden" id="nextRoundBtn">NEXT CHARACTER</button>
+    <header class="screen-head">
+      <button class="back-btn" data-nav="info" aria-label="back">←</button>
+      <h2 id="gameHeading">SCRATCH TEST</h2>
+    </header>
+    <p class="game-instruction">Scratch the covering with your finger. The reveal is measured from the actual transparent pixels.</p>
+    <div class="scratch-frame">
+      <div class="scratch-underlay" id="scratchPlaceholder" aria-hidden="true">
+        <div class="underlay-doodle">?</div>
+        <strong>SCRATCH TO REVEAL</strong>
+        <small>The hidden image is waiting underneath.</small>
+      </div>
+      <img id="characterPhoto" class="character-photo" alt="Hidden character or country flag">
+      <canvas id="scratchCanvas" aria-label="Scratch covering to reveal the image"></canvas>
+    </div>
+    <div class="scratch-test-status" id="scratchStatus" role="status">Scratch area ready.</div>
+    <form id="guessForm" class="guess-form">
+      <input id="guessInput" type="text" placeholder="Who or which country is it?" autocomplete="off" required>
+      <div id="guessSuggestions" class="guess-suggestions hidden" role="listbox"></div>
+      <button class="big-btn green" type="submit">SUBMIT GUESS</button>
+    </form>
+    <div id="roundResult" class="round-result hidden" aria-live="polite"></div>
+    <button class="big-btn yellow" id="skipRoundBtn" type="button">SKIP (-200)</button>
+    <button class="big-btn green hidden" id="nextRoundBtn" type="button">NEXT ROUND</button>
+    <button class="big-btn" id="resetScratchBtn" type="button">RESET SCRATCH</button>
   </section>
 
   <section id="view-daily" class="view">

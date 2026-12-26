@@ -7,7 +7,10 @@
   // The catalogue file in the project has appeared under both global names.
   const rawCategories = window.ANIME_CATALOG || window.ANIME_CATEGORIES ||
     (typeof ANIME_CATEGORIES !== 'undefined' ? ANIME_CATEGORIES : []);
-  const categories = Array.isArray(rawCategories) ? rawCategories : [];
+  const categories = Array.isArray(rawCategories) ? rawCategories.slice() : [];
+  const flagCountries = Array.isArray(window.NO_BRAINCELLS_FLAGS) ? window.NO_BRAINCELLS_FLAGS : [];
+  const flagsCategory = { id: 'flags', name: 'FLAGS', jp: 'COUNTRY FLAGS', cover: flagCountries[0]?.flagUrl || '' };
+  if (flagCountries.length && !categories.some(c => c.id === 'flags')) categories.push(flagsCategory);
   const KEY = 'nobraincells_v3';
   let state;
   try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { state = {}; }
@@ -43,6 +46,7 @@
     window.scrollTo(0, 0);
   }
   function getCharacters(animeId) {
+    if (animeId === 'flags') return flagCountries;
     if (!DB || typeof DB.getCharacters !== 'function') return [];
     // Database records are keyed by animeId. Use catalogue ID first, then exact name.
     let list = DB.getCharacters(animeId);
@@ -77,16 +81,16 @@
     $('#statBest').textContent = p.best || 0;
     $('#statPoints').textContent = p.points || 0;
     const note = $('#startNote');
-    if (note) { note.textContent = `${getCharacters(cat.id).length} characters available.`; note.classList.remove('hidden'); }
+    if (note) { note.textContent = cat.id === 'flags' ? `${getCharacters(cat.id).length} country flags available. Guess the country name.` : `${getCharacters(cat.id).length} characters available.`; note.classList.remove('hidden'); }
     show('info');
   }
   const normalize = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
-  const characterKey = ch => String(ch && (ch.id || normalize(ch.name)));
   function scoreFor(percent) {
     const p = Math.max(0, Math.min(100, percent));
     return Math.max(100, Math.ceil((100 - p) / 10) * 100);
   }
   function imageCandidates(ch, cat) {
+    if (cat.id === 'flags') return [ch.flagUrl || `https://flagcdn.com/w640/${ch.code || ch.id}.png`];
     const safe = String(ch.name || '').replace(/[\\/:*?"<>|]/g, '').trim();
     const slug = String(ch.id || safe.toLowerCase().replace(/\s+/g, '-'));
     const folder = cat.id;
@@ -100,8 +104,8 @@
   function loadImage(ch, cat) {
     return new Promise(resolve => {
       const img = $('#characterPhoto'); if (!img) return resolve(false);
-      img.style.visibility = 'hidden';
       const token = ++imageToken, candidates = imageCandidates(ch, cat); let i = 0;
+      img.style.visibility = 'hidden';
       img.onload = () => resolve(token === imageToken);
       img.onerror = () => { if (token !== imageToken) return resolve(false); i += 1; if (i < candidates.length) img.src = candidates[i]; else resolve(false); };
       img.src = candidates[i];
@@ -111,43 +115,29 @@
     if (!selected) return;
     const characters = getCharacters(selected.id).filter(c => c && c.name);
     if (!characters.length) { toast('No character records found for this anime.'); return; }
-    const p = state.progress[selected.id] || (state.progress[selected.id] = {
-      rounds: 0, done: 0, best: 0, points: 0, completedIds: [], deckSeenIds: [], groupBonusAwarded: false
-    });
-    p.completedIds = Array.isArray(p.completedIds) ? p.completedIds : [];
-    p.deckSeenIds = Array.isArray(p.deckSeenIds) ? p.deckSeenIds : [];
-    let unseen = characters.filter(ch => !p.deckSeenIds.includes(characterKey(ch)));
-    if (!unseen.length) {
-      p.deckSeenIds = [];
-      unseen = characters.slice();
-      save();
-      toast('Deck completed! Starting a fresh cycle.');
+    if (!pool.length || poolIndex >= pool.length) {
+      const progress = state.progress[selected.id] || (state.progress[selected.id] = {});
+      progress.attemptedIds = Array.isArray(progress.attemptedIds) ? progress.attemptedIds : [];
+      let remaining = characters.filter(ch => !progress.attemptedIds.includes(String(ch.id || normalize(ch.name))));
+      if (!remaining.length) { progress.attemptedIds = []; remaining = characters.slice(); save(); }
+      pool = remaining.sort(() => Math.random() - 0.5); poolIndex = 0;
     }
-    current = unseen[Math.floor(Math.random() * unseen.length)];
-    roundLocked = false;
-    $('#roundResult').classList.add('hidden'); $('#nextRoundBtn').classList.add('hidden');
-    $('#skipRoundBtn')?.classList.remove('hidden');
-    $('#guessForm').classList.remove('hidden'); $('#guessInput').disabled = false;
-    $('#guessInput').value = ''; $('#guessSuggestions')?.classList.add('hidden');
-    if ($('#guessSuggestions')) $('#guessSuggestions').innerHTML = '';
+    current = pool[poolIndex++]; roundLocked = false;
+    $('#roundResult').classList.add('hidden'); $('#nextRoundBtn').classList.add('hidden'); $('#skipRoundBtn')?.classList.remove('hidden');
+    $('#guessForm').classList.remove('hidden'); $('#guessInput').disabled = false; $('#guessInput').value = ''; $('#guessSuggestions')?.classList.add('hidden'); $('#guessSuggestions').innerHTML = '';
     $('#gameHeading').textContent = selected.name.toUpperCase();
+    const instruction = $('.game-instruction'); if (instruction) instruction.textContent = selected.id === 'flags' ? 'Scratch the flag and guess the country.' : 'Scratch the covering with your finger. The reveal is measured from the actual transparent pixels.';
     $('#scratchStatus').textContent = 'Loading character…';
     const loaded = await loadImage(current, selected);
-    if (!loaded) {
-      const photo = $('#characterPhoto'); if (photo) photo.style.visibility = 'hidden';
-      $('#scratchStatus').textContent = 'Could not load this character image. Check the image filename or folder.';
-      show('game'); return;
-    }
+    if (!loaded) { $('#scratchStatus').textContent = 'Could not load this character image. Check the image filename or folder.'; show('game'); return; }
     if (scratch) { scratch.destroy(); scratch = null; }
     const canvas = $('#scratchCanvas');
-    if (!window.NO_BRAINCELLS_SCRATCH) {
-      $('#scratchStatus').textContent = 'Scratch engine failed to load.'; show('game'); return;
-    }
+    if (!window.NO_BRAINCELLS_SCRATCH) { $('#scratchStatus').textContent = 'Scratch engine failed to load.'; show('game'); return; }
     scratch = window.NO_BRAINCELLS_SCRATCH.create(canvas, { onProgress: ({ revealedPercent }) => {
-      $('#scratchStatus').textContent = revealedPercent < 1
-        ? 'Scratch the picture to reveal the character.' : 'Keep scratching…';
+      $('#scratchStatus').textContent = revealedPercent < 1 ? 'Scratch the picture to reveal the character.' : 'Keep scratching…';
     }});
-    const photo = $('#characterPhoto'); if (photo) photo.style.visibility = 'visible';
+    $('#scratchPlaceholder')?.classList.add('hidden');
+    $('#characterPhoto').style.visibility = 'visible';
     show('game'); $('#guessInput').focus();
   }
   function finishRound(correct, skipped = false) {
@@ -155,58 +145,43 @@
     roundLocked = true;
     const percent = scratch ? scratch.getRevealedPercent() : 100;
     const characters = getCharacters(selected.id).filter(c => c && c.name);
-    const p = state.progress[selected.id] || (state.progress[selected.id] = {
-      rounds: 0, done: 0, best: 0, points: 0, completedIds: [], deckSeenIds: [], groupBonusAwarded: false
-    });
+    const p = state.progress[selected.id] || (state.progress[selected.id] = { rounds: 0, done: 0, best: 0, points: 0, completedIds: [], groupBonusAwarded: false });
     p.completedIds = Array.isArray(p.completedIds) ? p.completedIds : [];
-    p.deckSeenIds = Array.isArray(p.deckSeenIds) ? p.deckSeenIds : [];
+    p.attemptedIds = Array.isArray(p.attemptedIds) ? p.attemptedIds : [];
+    const attemptedKey = String(current.id || normalize(current.name));
+    if (!p.attemptedIds.includes(attemptedKey)) p.attemptedIds.push(attemptedKey);
     p.rounds = (p.rounds || 0) + 1;
-    const key = characterKey(current);
-    if (!p.completedIds.includes(key)) p.completedIds.push(key);
-    if (!p.deckSeenIds.includes(key)) p.deckSeenIds.push(key);
-    p.done = p.completedIds.length;
-    const groupFinished = characters.length > 0 &&
-      characters.every(ch => p.deckSeenIds.includes(characterKey(ch))) && !p.groupBonusAwarded;
-    const completionBonus = groupFinished ? 500 : 0;
-    if (groupFinished) p.groupBonusAwarded = true;
-
-    let pointChange = completionBonus;
     if (correct) {
+      const characterKey = String(current.id || normalize(current.name));
+      const isNewCharacter = !p.completedIds.includes(characterKey);
+      if (isNewCharacter) {
+        p.completedIds.push(characterKey);
+        p.done = p.completedIds.length;
+      }
+      const groupFinished = characters.length > 0 && p.completedIds.length >= characters.length && !p.groupBonusAwarded;
       const baseEarned = scoreFor(percent);
-      pointChange += baseEarned;
-      p.best = Math.max(p.best || 0, baseEarned + completionBonus);
-      $('#roundResult').innerHTML =
-        `<p>🎉 CORRECT!</p><p class="result-answer">${escapeHtml(current.name)}</p><p>${escapeHtml(selected.name)}</p>` +
-        `<p>Image revealed: ${Math.floor(percent)}%</p><p>Points earned: ${baseEarned + completionBonus} ` +
-        `(${baseEarned} character points${completionBonus ? ' + 500 group bonus' : ''})</p>` +
-        `<p>${p.deckSeenIds.length}/${characters.length} characters attempted in this deck.</p>`;
+      const completionBonus = groupFinished ? 500 : 0;
+      const earned = baseEarned + completionBonus;
+      if (groupFinished) p.groupBonusAwarded = true;
+      state.points += earned; p.points = (p.points || 0) + earned; p.best = Math.max(p.best || 0, earned);
+      if (scratch) scratch.revealAll();
+      const bonusLine = completionBonus ? '<p>🎉 ANIME GROUP COMPLETED! +500 completion bonus</p>' : (p.groupBonusAwarded ? '<p>Group completion bonus already claimed.</p>' : `<p>${p.completedIds.length}/${characters.length} unique characters completed in this group.</p>`);
+      $('#roundResult').innerHTML = `<p>🎉 CORRECT!</p><p class="result-answer">${current.name}</p><p>${selected.name}</p><p>Image revealed: ${Math.floor(percent)}%</p><p>Points earned: ${earned} (${baseEarned} character points${completionBonus ? ' + 500 group bonus' : ''})</p>${bonusLine}`;
     } else if (skipped) {
-      pointChange -= 200;
-      $('#roundResult').innerHTML =
-        `<p>⏭️ ROUND SKIPPED</p><p>Correct answer: <b>${escapeHtml(current.name)}</b></p>` +
-        `<p>${escapeHtml(selected.name)}</p><p>-200 leaderboard points</p>` +
-        (completionBonus ? '<p>🎉 Anime deck completed! +500 completion bonus</p>' : '') +
-        `<p>${p.deckSeenIds.length}/${characters.length} characters attempted in this deck.</p>`;
+      state.points = Math.max(0, state.points - 200);
+      $('#roundResult').innerHTML = `<p>⏭️ ROUND SKIPPED</p><p>Correct answer: <b>${current.name}</b></p><p>${selected.name}</p><p>-200 leaderboard points</p>`;
+      if (scratch) scratch.revealAll();
     } else {
-      pointChange -= 100;
+      state.points = Math.max(0, state.points - 100);
       const roast = getRoast();
-      $('#roundResult').innerHTML =
-        `<p>NOT QUITE 💀</p><p>Correct answer: <b>${escapeHtml(current.name)}</b></p>` +
-        `<p>-100 points</p><p class="roast-line">🔥 ${escapeHtml(roast)}</p>` +
-        (completionBonus ? '<p>🎉 Anime deck completed! +500 completion bonus</p>' : '') +
-        `<p>${p.deckSeenIds.length}/${characters.length} characters attempted in this deck.</p>`;
+      $('#roundResult').innerHTML = `<p>NOT QUITE 💀</p><p>Correct answer: <b>${current.name}</b></p><p>-100 points</p><p class="roast-line">🔥 ${roast}</p>`;
+      if (scratch) scratch.revealAll();
     }
-    state.points = Math.max(0, state.points + pointChange);
-    p.points = Math.max(0, (p.points || 0) + pointChange);
-    if (scratch) scratch.revealAll();
-    save();
-    $('#roundResult').classList.remove('hidden');
-    $('#guessForm').classList.add('hidden');
-    $('#nextRoundBtn').classList.remove('hidden');
-    $('#scratchStatus').textContent = correct ? 'Character revealed!' :
-      (skipped ? 'You skipped this character.' : 'Round finished.');
+    save(); $('#roundResult').classList.remove('hidden'); $('#guessForm').classList.add('hidden'); $('#nextRoundBtn').classList.remove('hidden');
+    $('#scratchStatus').textContent = correct ? 'Character revealed!' : (skipped ? 'You skipped this character.' : 'Round finished.');
     $('#skipRoundBtn')?.classList.add('hidden');
   }
+
   function renderProfile() {
     $('#pfName').textContent = state.guestName; $('#pfPoints').textContent = state.points;
     $('#pfCols').textContent = Object.values(state.progress).filter(p => (p.done || 0) > 0).length;
@@ -216,7 +191,15 @@
 
   document.addEventListener('click', event => {
     const nav = event.target.closest('[data-nav]');
-    if (nav) { const id = nav.dataset.nav; show(id); if (id === 'profile') renderProfile(); if (id === 'leaderboard') renderLeaderboard(); return; }
+    if (nav) { const id = nav.dataset.nav;
+      if (id === 'info' && current && selected && !roundLocked) {
+        const progress = state.progress[selected.id] || (state.progress[selected.id] = {});
+        progress.attemptedIds = Array.isArray(progress.attemptedIds) ? progress.attemptedIds : [];
+        const key = String(current.id || normalize(current.name));
+        if (!progress.attemptedIds.includes(key)) progress.attemptedIds.push(key);
+        save(); current = null; pool = []; poolIndex = 0;
+      }
+      show(id); if (id === 'profile') renderProfile(); if (id === 'leaderboard') renderLeaderboard(); return; }
     const card = event.target.closest('[data-cat]');
     if (card) { const cat = categories.find(c => c.id === card.dataset.cat); if (cat) openInfo(cat); }
   });
