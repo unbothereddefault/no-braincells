@@ -668,3 +668,12 @@ button:active {
 .round-result { margin:16px 0; padding:16px; border:3px solid var(--ink); border-radius:18px; background:#fff; box-shadow:var(--shadow); text-align:center; line-height:1.5; }
 .result-answer { font-size:24px; font-weight:900; }
 .roast-line { font-weight:700; }
+
+
+/* PROFILE STAGE 1 */
+.small-action { display:inline-block; padding:10px 14px; margin:4px 0 12px; border:2px solid var(--ink); border-radius:12px; background:#fff; box-shadow:2px 2px 0 var(--ink); font-weight:800; cursor:pointer; }
+.small-action:active { transform:translate(2px,2px); box-shadow:none; }
+#pfName { overflow-wrap:anywhere; }
+
+/* Firebase account + leaderboard additions */
+.cloud-controls{display:grid;gap:10px;margin-top:14px}.cloud-controls .big-btn{width:100%}#cloudStatus,.cloud-disclaimer{font-size:.82rem;line-height:1.4;text-align:center}.board-tabs{display:flex;gap:10px;margin:12px 0}.board-tabs button{flex:1}#cloudBoardList{display:grid;gap:6px;margin:12px 0}.cloud-disclaimer{opacity:.75}
